@@ -279,9 +279,9 @@ Notes:
     def create_python_content(self, date_str):
         """Create Python script content"""
         return f"""#!/usr/bin/env python3
-\"\"\"
+'''
 Daily utility script - {date_str}
-\"\"\"
+'''
 
 def main():
     print("Daily script executed on {date_str}")
@@ -294,12 +294,12 @@ def main():
     ]
     
     for task in tasks:
-        print(f"- {task}")
+        print(f"- {{task}}")
 
 if __name__ == "__main__":
     main()
 """
-    
+
     def make_commit(self, date, commit_message):
         """Make a commit with the specified date"""
         date_str = date.strftime("%Y-%m-%d")
@@ -447,4 +447,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-/* Update: 2023-02-11 */
