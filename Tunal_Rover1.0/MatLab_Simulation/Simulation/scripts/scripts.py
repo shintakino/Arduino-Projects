@@ -1,3 +1,4 @@
+// Last modified: 2023-02-10
 #!/usr/bin/env python3
 """
 Daily Commit Script
@@ -55,14 +56,249 @@ class DailyCommitGenerator:
         random.seed(seed_value)
         return random.choice(self.commit_messages)
     
-    def create_dummy_change(self, date_str):
-        """Create a small dummy change for the commit"""
-        log_dir = os.path.join(self.repo_path, "daily_logs")
-        os.makedirs(log_dir, exist_ok=True)
+    def get_repo_files(self):
+        """Get list of files in the repository (excluding .git and common ignore patterns)"""
+        files = []
+        ignore_patterns = {'.git', '.gitignore', '__pycache__', '.pyc', '.DS_Store', 'node_modules', '.env'}
+        ignore_extensions = {'.pyc', '.pyo', '.pyd', '.so', '.dylib', '.dll', '.exe'}
         
-        log_file = os.path.join(log_dir, "activity.log")
-        with open(log_file, "a") as f:
-            f.write(f"Daily activity logged on {date_str}\n")
+        for root, dirs, filenames in os.walk(self.repo_path):
+            # Remove ignored directories from dirs to prevent walking into them
+            dirs[:] = [d for d in dirs if d not in ignore_patterns]
+            
+            for filename in filenames:
+                if (filename not in ignore_patterns and 
+                    not any(filename.endswith(ext) for ext in ignore_extensions) and
+                    not filename.startswith('.')):
+                    
+                    filepath = os.path.join(root, filename)
+                    # Make path relative to repo root
+                    rel_path = os.path.relpath(filepath, self.repo_path)
+                    files.append(rel_path)
+        
+        return files
+
+    def create_dummy_change(self, date_str):
+        """Create a small change by modifying random files or creating new ones"""
+        # Get list of existing files
+        existing_files = self.get_repo_files()
+        
+        # Use date as seed for consistent randomization
+        seed_value = int(hashlib.md5((date_str + "files").encode()).hexdigest()[:8], 16)
+        random.seed(seed_value)
+        
+        changes_made = []
+        
+        # Decide whether to modify existing files or create new ones
+        if existing_files and random.random() < 0.7:  # 70% chance to modify existing files
+            # Select 1-3 random files to modify
+            num_files = min(random.randint(1, 3), len(existing_files))
+            selected_files = random.sample(existing_files, num_files)
+            
+            for file_path in selected_files:
+                full_path = os.path.join(self.repo_path, file_path)
+                
+                if self.modify_existing_file(full_path, date_str):
+                    changes_made.append(f"Modified {file_path}")
+        
+        # Sometimes create new files (30% chance or if no existing files)
+        if not existing_files or random.random() < 0.3:
+            new_file = self.create_new_file(date_str)
+            if new_file:
+                changes_made.append(f"Created {new_file}")
+        
+        return changes_made
+
+    def modify_existing_file(self, file_path, date_str):
+        """Modify an existing file with small changes"""
+        try:
+            # Check if file exists and is readable
+            if not os.path.exists(file_path) or not os.path.isfile(file_path):
+                return False
+            
+            # Get file extension to determine modification type
+            _, ext = os.path.splitext(file_path)
+            
+            # Read the file
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+            except UnicodeDecodeError:
+                # Skip binary files
+                return False
+            
+            # Make modifications based on file type
+            if ext in ['.py', '.js', '.java', '.cpp', '.c', '.cs']:
+                content = self.modify_code_file(content, date_str)
+            elif ext in ['.md', '.txt', '.rst']:
+                content = self.modify_text_file(content, date_str)
+            elif ext in ['.json', '.yml', '.yaml']:
+                content = self.modify_config_file(content, date_str)
+            else:
+                content = self.modify_generic_file(content, date_str)
+            
+            # Write back the modified content
+            with open(file_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+            
+            return True
+            
+        except (IOError, OSError, PermissionError):
+            return False
+
+    def modify_code_file(self, content, date_str):
+        """Make small modifications to code files"""
+        modifications = [
+            f"# Updated on {date_str}\n",
+            f"// Last modified: {date_str}\n",
+            f"/* Update: {date_str} */\n",
+        ]
+        
+        # Use date for consistent modification choice
+        seed_value = int(hashlib.md5((date_str + "code").encode()).hexdigest()[:8], 16)
+        random.seed(seed_value)
+        
+        modification = random.choice(modifications)
+        
+        # Add comment at the beginning or end
+        if random.random() < 0.5:
+            return modification + content
+        else:
+            return content + "\n" + modification
+
+    def modify_text_file(self, content, date_str):
+        """Make small modifications to text files"""
+        updates = [
+            f"\n<!-- Updated: {date_str} -->\n",
+            f"\n*Last updated: {date_str}*\n",
+            f"\n---\n*Modified on {date_str}*\n",
+        ]
+        
+        seed_value = int(hashlib.md5((date_str + "text").encode()).hexdigest()[:8], 16)
+        random.seed(seed_value)
+        
+        return content + random.choice(updates)
+
+    def modify_config_file(self, content, date_str):
+        """Make small modifications to configuration files"""
+        # Add a comment indicating the update
+        if content.strip().startswith('{'):  # JSON
+            # For JSON, we'll add to the end before closing
+            if content.rstrip().endswith('}'):
+                return content.rstrip()[:-1] + f',\n  "_lastUpdated": "{date_str}"\n' + '}'
+        
+        # For other config files, add a comment
+        return f"# Updated: {date_str}\n" + content
+
+    def modify_generic_file(self, content, date_str):
+        """Generic modification for unknown file types"""
+        return content + f"\n# Modified on {date_str}\n"
+
+    def create_new_file(self, date_str):
+        """Create a new file with some content"""
+        # Create different types of files
+        seed_value = int(hashlib.md5((date_str + "newfile").encode()).hexdigest()[:8], 16)
+        random.seed(seed_value)
+        
+        file_types = [
+            ('notes', '.md', self.create_markdown_content),
+            ('docs', '.txt', self.create_text_content),
+            ('config', '.json', self.create_json_content),
+            ('scripts', '.py', self.create_python_content),
+        ]
+        
+        folder, ext, content_func = random.choice(file_types)
+        
+        # Create directory if it doesn't exist
+        dir_path = os.path.join(self.repo_path, folder)
+        os.makedirs(dir_path, exist_ok=True)
+        
+        # Generate filename
+        filename = f"{date_str.replace('-', '_')}{ext}"
+        file_path = os.path.join(dir_path, filename)
+        
+        # Don't overwrite existing files
+        if os.path.exists(file_path):
+            return None
+        
+        try:
+            with open(file_path, 'w', encoding='utf-8') as f:
+                f.write(content_func(date_str))
+            
+            return os.path.relpath(file_path, self.repo_path)
+        except (IOError, OSError):
+            return None
+
+    def create_markdown_content(self, date_str):
+        """Create markdown content"""
+        return f"""# Daily Notes - {date_str}
+
+## Tasks Completed
+- Updated documentation
+- Fixed minor issues
+- Reviewed code changes
+
+## Next Steps
+- Continue development
+- Test new features
+- Update dependencies
+
+*Generated on {date_str}*
+"""
+
+    def create_text_content(self, date_str):
+        """Create text content"""
+        return f"""Daily Development Log - {date_str}
+
+Today's activities:
+- Code refactoring
+- Bug fixes
+- Documentation updates
+- Testing improvements
+
+Notes:
+- All tests passing
+- Performance optimizations applied
+- Ready for next iteration
+"""
+
+    def create_json_content(self, date_str):
+        """Create JSON content"""
+        return f"""{{
+    "date": "{date_str}",
+    "version": "1.0.0",
+    "status": "active",
+    "lastUpdated": "{date_str}",
+    "changes": [
+        "Updated configuration",
+        "Fixed bugs",
+        "Improved performance"
+    ]
+}}"""
+
+    def create_python_content(self, date_str):
+        """Create Python script content"""
+        return f"""#!/usr/bin/env python3
+\"\"\"
+Daily utility script - {date_str}
+\"\"\"
+
+def main():
+    print("Daily script executed on {date_str}")
+    
+    # Placeholder functionality
+    tasks = [
+        "Process data",
+        "Generate reports",
+        "Update logs"
+    ]
+    
+    for task in tasks:
+        print(f"- {task}")
+
+if __name__ == "__main__":
+    main()
+"""
     
     def make_commit(self, date, commit_message):
         """Make a commit with the specified date"""
@@ -71,8 +307,12 @@ class DailyCommitGenerator:
         full_datetime = f"{date_str} {time_str}"
         
         try:
-            # Create a small change
-            self.create_dummy_change(date_str)
+            # Create changes to random files
+            changes_made = self.create_dummy_change(date_str)
+            
+            if not changes_made:
+                print(f"⚠ No changes made for {date_str}")
+                return False
             
             # Add changes to git
             subprocess.run(["git", "add", "."], cwd=self.repo_path, check=True)
@@ -90,6 +330,8 @@ class DailyCommitGenerator:
             ], cwd=self.repo_path, env=env, check=True)
             
             print(f"✓ Committed on {full_datetime}: {commit_message}")
+            if changes_made:
+                print(f"    Changes: {', '.join(changes_made)}")
             return True
             
         except subprocess.CalledProcessError as e:
@@ -111,6 +353,13 @@ class DailyCommitGenerator:
         """Run the commit generation for specified date ranges"""
         print(f"Daily Commit Generator")
         print(f"Repository: {os.path.abspath(self.repo_path)}")
+        
+        # Show repository stats
+        existing_files = self.get_repo_files()
+        print(f"Existing files in repo: {len(existing_files)}")
+        if existing_files:
+            print(f"Sample files: {', '.join(existing_files[:5])}{'...' if len(existing_files) > 5 else ''}")
+        
         print(f"Mode: {'DRY RUN' if dry_run else 'ACTUAL COMMITS'}")
         print("-" * 50)
         
