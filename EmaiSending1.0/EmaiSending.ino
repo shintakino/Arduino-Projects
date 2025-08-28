@@ -11,7 +11,7 @@
 #define AUTHOR_EMAIL "fingerprintattendance28@gmail.com"
 #define AUTHOR_PASSWORD "afsl vdjd pnze npii"
 
-#define RECIPIENT_EMAIL "lasithnawanjana123@gmail.com"
+#define RECIPIENT_EMAIL "joshuajaynarvaza@gmail.com"
 
 SMTPSession smtp;
 

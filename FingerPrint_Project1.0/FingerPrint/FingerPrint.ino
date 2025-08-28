@@ -26,7 +26,7 @@
 
 #define AUTHOR_EMAIL "fingerprintattendance28@gmail.com"
 #define AUTHOR_PASSWORD "afslvdjdpnzenpii"
-#define RECIPIENT_EMAIL "lasithnawanjana123@gmail.com"
+#define RECIPIENT_EMAIL "joshuajaynarvaza@gmail.com"
 
 // Insert Firebase project API Key
 #define API_KEY "AIzaSyCHQbn47QeX6oTJ0-1gf0Mn_SA_dzhza48"
